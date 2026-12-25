@@ -1,0 +1,51 @@
+name: Build MacroCraft
+
+# Runs on every upload (push), on pull requests and by hand (Actions tab -> Build MacroCraft -> Run workflow).
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      # Optional shortcut for phone uploads: if you uploaded macrocraft-source.zip to the
+      # repository root, it is unpacked here before building.
+      - name: Unpack macrocraft-source.zip (if present)
+        run: |
+          if [ -f macrocraft-source.zip ]; then
+            echo "Unpacking macrocraft-source.zip"
+            unzip -o macrocraft-source.zip -d .
+          fi
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+
+      # No Gradle wrapper files are needed in the repository: Gradle 9.9.4 is installed here.
+      - name: Install Gradle 9.9.4
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/gradle.zip" https://services.gradle.org/distributions/gradle-9.9.4-bin.zip
+          unzip -q "$RUNNER_TEMP/gradle.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/gradle-9.9.4/bin" >> "$GITHUB_PATH"
+
+      - name: Build the mod
+        run: |
+          java -version
+          gradle --version
+          gradle build --no-daemon --stacktrace
+
+      - name: Upload the mod jar
+        uses: actions/upload-artifact@v7
+        with:
+          name: MacroCraft-jar
+          path: |
+            build/libs/*.jar
+            !build/libs/*-sources.jar
+          if-no-files-found: error
